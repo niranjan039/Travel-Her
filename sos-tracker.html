@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TravelHer | SOS Live Tracker</title>
+    <meta name="description" content="TravelHer SOS Live Location Tracking Dashboard for Trusted Contacts.">
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;700;800&display=swap" rel="stylesheet">
+    <!-- Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Leaflet JS & CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #050505;
+            --surface-color: #111111;
+            --surface-glass: rgba(17, 17, 17, 0.7);
+            --border-color: rgba(255, 255, 255, 0.1);
+            --primary: #f97316;
+            --primary-hover: #ea580c;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
+            --success: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --font-display: 'Outfit', sans-serif;
+            --font-body: 'Inter', sans-serif;
+            --transition: 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: var(--font-body);
+            line-height: 1.6;
+            overflow-x: hidden;
+            display: flex;
+            flex-direction: column;
+            min-height: 100vh;
+        }
+
+        /* Nav */
+        nav {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            padding: 1rem 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 1000;
+            background: var(--surface-glass);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .logo {
+            font-family: var(--font-display);
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-main);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .logo i {
+            color: var(--danger);
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 2rem;
+            list-style: none;
+        }
+
+        .nav-links a {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.95rem;
+            transition: var(--transition);
+        }
+
+        .nav-links a:hover {
+            color: var(--danger);
+        }
+
+        /* Main Grid Layout */
+        main {
+            flex: 1;
+            padding: 6rem 5% 2rem;
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            gap: 2rem;
+            height: calc(100vh - 4rem);
+        }
+
+        /* Sidebar Panel */
+        .sidebar {
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            padding: 2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.5rem;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+            height: 100%;
+            overflow-y: auto;
+        }
+
+        .alert-badge {
+            background: rgba(239, 68, 68, 0.15);
+            border: 1px solid rgba(239, 68, 68, 0.3);
+            color: var(--danger);
+            padding: 0.75rem 1rem;
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            animation: pulse-border 2s infinite;
+        }
+
+        .alert-badge i {
+            font-size: 1.25rem;
+            animation: blink 1s infinite alternate;
+        }
+
+        .status-header h2 {
+            font-family: var(--font-display);
+            font-size: 1.6rem;
+            font-weight: 800;
+            margin-bottom: 0.3rem;
+        }
+
+        .status-header p {
+            font-size: 0.85rem;
+            color: var(--text-muted);
+        }
+
+        .info-card {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+        }
+
+        .info-row {
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+        }
+
+        .info-row .label {
+            font-size: 0.75rem;
+            font-weight: 600;
+            color: var(--text-muted);
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+        }
+
+        .info-row .value {
+            font-size: 0.95rem;
+            font-weight: 500;
+            color: #fff;
+        }
+
+        .info-row .value.coords {
+            font-family: monospace;
+            color: var(--primary);
+        }
+
+        /* Action Buttons */
+        .action-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+            margin-top: auto;
+        }
+
+        .action-btn {
+            width: 100%;
+            padding: 0.9rem;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            text-decoration: none;
+            border: none;
+        }
+
+        .btn-call {
+            background: var(--success);
+            color: white;
+        }
+
+        .btn-call:hover {
+            background: #059669;
+            box-shadow: 0 4px 15px rgba(16, 185, 129, 0.3);
+        }
+
+        .btn-police {
+            background: rgba(239, 68, 68, 0.1);
+            border: 1px solid var(--danger);
+            color: var(--danger);
+        }
+
+        .btn-police:hover {
+            background: var(--danger);
+            color: white;
+            box-shadow: 0 4px 15px rgba(239, 68, 68, 0.3);
+        }
+
+        /* Map Container */
+        .map-wrapper {
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 20px;
+            overflow: hidden;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.4);
+            position: relative;
+            height: 100%;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        /* Custom pulsating icon style */
+        .pulsating-marker {
+            background: var(--danger);
+            border: 2px solid white;
+            border-radius: 50%;
+            box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+            animation: pulse-marker 1.5s infinite;
+        }
+
+        /* Animations */
+        @keyframes blink {
+            from { opacity: 0.2; }
+            to { opacity: 1; }
+        }
+
+        @keyframes pulse-border {
+            0% { border-color: rgba(239, 68, 68, 0.3); }
+            50% { border-color: rgba(239, 68, 68, 0.8); }
+            100% { border-color: rgba(239, 68, 68, 0.3); }
+        }
+
+        @keyframes pulse-marker {
+            0% {
+                transform: scale(0.9);
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+            }
+            70% {
+                transform: scale(1);
+                box-shadow: 0 0 0 10px rgba(239, 68, 68, 0);
+            }
+            100% {
+                transform: scale(0.9);
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+            }
+        }
+
+        /* Responsive Layout */
+        @media (max-width: 900px) {
+            main {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 400px;
+                height: auto;
+                padding-top: 5.5rem;
+            }
+
+            .sidebar {
+                height: auto;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navigation -->
+    <nav>
+        <a href="/index.html" class="logo">
+            <i class="ph-fill ph-shield-check"></i> TravelHer
+        </a>
+        <ul class="nav-links">
+            <li><a href="/index.html">Home</a></li>
+            <li><a href="/sos.html">SOS</a></li>
+            <li><a href="/safe-stays.html">Safe Stays</a></li>
+        </ul>
+    </nav>
+
+    <!-- Main Content -->
+    <main>
+        <!-- Sidebar Info -->
+        <div class="sidebar">
+            <div class="alert-badge" id="alert-status-badge">
+                <i class="ph-bold ph-radiation"></i>
+                <span id="badge-text">SOS ACTIVE TRACKING</span>
+            </div>
+
+            <div class="status-header">
+                <h2 id="user-name">Loading...</h2>
+                <p>Emergency Location Sharing Panel</p>
+            </div>
+
+            <div class="info-card">
+                <div class="info-row">
+                    <span class="label">Status</span>
+                    <span class="value" id="alert-status">Connecting...</span>
+                </div>
+                <div class="info-row">
+                    <span class="label">Live Coordinates</span>
+                    <span class="value coords" id="live-coords">Waiting for GPS...</span>
+                </div>
+                <div class="info-row">
+                    <span class="label">Last Updated</span>
+                    <span class="value" id="last-updated">--:--:--</span>
+                </div>
+            </div>
+
+            <div class="info-card" id="escalation-logs-card" style="display: none; flex-direction: column; gap: 0.6rem; border-color: rgba(239, 68, 68, 0.2);">
+                <div style="border-bottom: 1px solid var(--border-color); padding-bottom: 0.5rem; margin-bottom: 0.2rem;">
+                    <span class="label" style="font-size: 0.75rem; font-weight: 700; color: #fff; letter-spacing: 0.5px; text-transform: uppercase;">Simulated Escalation Logs</span>
+                </div>
+                <div id="tracker-escalation-status" style="font-size: 0.8rem; color: var(--text-muted); line-height: 1.5; white-space: pre-line; word-break: break-word;">
+                </div>
+            </div>
+
+            <!-- Action buttons for the family contact viewing -->
+            <div class="action-buttons">
+                <a href="tel:112" class="action-btn btn-police">
+                    <i class="ph-bold ph-phone-call"></i> Call Emergency (112)
+                </a>
+                <a href="/sos.html" class="action-btn" style="background: rgba(255, 255, 255, 0.05); color: white; border: 1px solid var(--border-color);">
+                    <i class="ph-bold ph-arrow-left"></i> Back to SOS Page
+                </a>
+            </div>
+        </div>
+
+        <!-- Map Workspace -->
+        <div class="map-wrapper">
+            <div id="map"></div>
+        </div>
+    </main>
+
+    <script>
+        const alertId = {{ alert_id }};
+        let map;
+        let marker;
+        let lastLat = null;
+        let lastLng = null;
+
+        // Initialize Leaflet Map
+        function initMap() {
+            // Default center before coordinate fetch (e.g. Mumbai)
+            map = L.map('map', {
+                zoomControl: true,
+                attributionControl: true
+            }).setView([19.0760, 72.8777], 14);
+
+            // Add CartoDB Dark Matter tile layer
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+                subdomains: 'abcd',
+                maxZoom: 20
+            }).addTo(map);
+        }
+
+        // Poll SOS status from Backend
+        async function fetchSOSStatus() {
+            try {
+                const response = await fetch(`/api/sos/status/${alertId}`);
+                const result = await response.json();
+
+                if (result.success && result.data) {
+                    const alert = result.data;
+                    const lat = parseFloat(alert.latitude);
+                    const lng = parseFloat(alert.longitude);
+
+                    // Update UI Sidepanel
+                    document.getElementById('user-name').textContent = alert.user_name + " in Distress";
+                    document.getElementById('alert-status').innerHTML = alert.status === 'active' 
+                        ? '<span style="color: var(--danger); font-weight:700;">ACTIVE</span>' 
+                        : '<span style="color: var(--text-muted);">RESOLVED</span>';
+                    document.getElementById('live-coords').textContent = `${lat.toFixed(6)}, ${lng.toFixed(6)}`;
+                    
+                    // Format timestamp
+                    const date = new Date(alert.timestamp);
+                    document.getElementById('last-updated').textContent = date.toLocaleTimeString() + " (" + date.toLocaleDateString() + ")";
+
+                    // Display Escalation Logs
+                    if (alert.escalation_status) {
+                        const logsCard = document.getElementById('escalation-logs-card');
+                        const logsText = document.getElementById('tracker-escalation-status');
+                        logsCard.style.display = 'flex';
+                        
+                        let contactSummary = `Current: ${alert.escalation_status}\n\n`;
+                        
+                        if (alert.contact_responses) {
+                            try {
+                                const resp = JSON.parse(alert.contact_responses);
+                                if (resp.family_notified && resp.family_notified.length > 0) {
+                                    contactSummary += `Family Contacts Notified:\n`;
+                                    resp.family_notified.forEach(fc => {
+                                        contactSummary += `✓ ${fc.name} (${fc.phone})\n`;
+                                    });
+                                    contactSummary += `\n`;
+                                }
+                                if (resp.emergency_escalation && resp.emergency_escalation.length > 0) {
+                                    contactSummary += `Emergency Escalation:\n`;
+                                    resp.emergency_escalation.forEach(ee => {
+                                        const icon = ee.response.includes('Connected') ? '✓' : '✗';
+                                        contactSummary += `${icon} ${ee.service}: ${ee.response}\n`;
+                                    });
+                                }
+                            } catch (e) {
+                                contactSummary += `Status Details: ${alert.contact_responses}`;
+                            }
+                        }
+                        logsText.textContent = contactSummary;
+                    }
+
+                    if (alert.status !== 'active') {
+                        document.getElementById('alert-status-badge').style.background = 'rgba(255,255,255,0.05)';
+                        document.getElementById('alert-status-badge').style.color = 'var(--text-muted)';
+                        document.getElementById('alert-status-badge').style.borderColor = 'var(--border-color)';
+                        document.getElementById('badge-text').textContent = 'SOS ALERT COMPLETED';
+                    }
+
+                    // Update Map Marker
+                    if (lat !== lastLat || lng !== lastLng) {
+                        lastLat = lat;
+                        lastLng = lng;
+
+                        const newLatLng = new L.LatLng(lat, lng);
+
+                        if (!marker) {
+                            // Custom pulsating red divIcon
+                            const pulseIcon = L.divIcon({
+                                className: 'pulsating-marker',
+                                iconSize: [18, 18],
+                                iconAnchor: [9, 9]
+                            });
+
+                            marker = L.marker(newLatLng, { icon: pulseIcon }).addTo(map);
+                            marker.bindPopup(`<b>${alert.user_name} is here</b><br>Live Tracking Active`).openPopup();
+                            map.setView(newLatLng, 16);
+                        } else {
+                            marker.setLatLng(newLatLng);
+                            map.panTo(newLatLng);
+                        }
+                    }
+                } else {
+                    document.getElementById('alert-status').textContent = 'Alert session not active.';
+                }
+            } catch (err) {
+                console.error("Failed to fetch SOS status:", err);
+                document.getElementById('alert-status').textContent = 'Connection error.';
+            }
+        }
+
+        // Load map and start polling on DOM ready
+        document.addEventListener('DOMContentLoaded', () => {
+            initMap();
+            fetchSOSStatus();
+            // Poll every 5 seconds
+            setInterval(fetchSOSStatus, 5000);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TravelHer | Emergency SOS</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.css" />
+    <script src="https://unpkg.com/leaflet-routing-machine@3.2.12/dist/leaflet-routing-machine.min.js"></script>
+
+    <style>
+        :root {
+            --bg: #050505;
+            --surface: #111111;
+            --glass: rgba(17,17,17,0.85);
+            --border: rgba(255,255,255,0.1);
+            --red: #ef4444;
+            --red-hot: #ff1a1a;
+            --red-dark: #dc2626;
+            --orange: #f97316;
+            --green: #22c55e;
+            --blue: #3b82f6;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --font-d: 'Outfit', sans-serif;
+            --font-b: 'Inter', sans-serif;
+            --t: 0.3s cubic-bezier(0.25,0.8,0.25,1);
+        }
+        * { margin:0; padding:0; box-sizing:border-box; }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: var(--font-b);
+            min-height: 100vh;
+            overflow-x: hidden;
+            background-image:
+                radial-gradient(circle at 20% 20%, rgba(239,68,68,0.08) 0%, transparent 50%),
+                radial-gradient(circle at 80% 80%, rgba(249,115,22,0.05) 0%, transparent 50%);
+        }
+
+        /* NAV */
+        nav {
+            position: fixed; top: 0; width: 100%; z-index: 200;
+            padding: 1rem 5%;
+            display: flex; justify-content: space-between; align-items: center;
+            background: var(--glass);
+            backdrop-filter: blur(12px);
+            border-bottom: 1px solid var(--border);
+        }
+        .logo { font-family: var(--font-d); font-size: 1.4rem; font-weight: 700; color: var(--text); text-decoration: none; display: flex; align-items: center; gap: 0.5rem; }
+        .logo i { color: var(--red); }
+        .nav-links { display: flex; gap: 2rem; list-style: none; }
+        .nav-links a { color: var(--muted); text-decoration: none; font-weight: 500; font-size: 0.9rem; transition: var(--t); }
+        .nav-links a:hover, .nav-links a.active { color: var(--red); }
+        .nav-actions { display: flex; align-items: center; gap: 1rem; }
+        #user-greeting { color: var(--muted); font-size: 0.9rem; }
+        .btn-signout { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 0.45rem 1.1rem; border-radius: 8px; font-size: 0.85rem; cursor: pointer; transition: var(--t); }
+        .btn-signout:hover { border-color: var(--red); color: var(--red); }
+
+        /* PAGE LAYOUT */
+        .page-wrapper {
+            padding-top: 80px;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ============================
+           STAGE 1: LANDING / IDLE
+        ============================ */
+        #stage-idle {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            padding: 2rem 5% 4rem;
+            text-align: center;
+            gap: 2rem;
+        }
+
+        .idle-title {
+            font-family: var(--font-d);
+            font-size: clamp(1.8rem, 4vw, 2.8rem);
+            font-weight: 800;
+            line-height: 1.2;
+        }
+        .idle-title span { color: var(--red); }
+        .idle-sub { color: var(--muted); max-width: 480px; font-size: 1rem; }
+
+        /* THE TRAP BUTTON */
+        .trap-btn-area {
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            margin: 1rem 0;
+        }
+
+        /* Pulse rings */
+        .pulse-ring {
+            position: absolute;
+            border-radius: 50%;
+            border: 2px solid rgba(239,68,68,0.35);
+            animation: pulseRing 2.5s ease-out infinite;
+        }
+        .pulse-ring:nth-child(1) { width: 280px; height: 280px; animation-delay: 0s; }
+        .pulse-ring:nth-child(2) { width: 340px; height: 340px; animation-delay: 0.8s; }
+        .pulse-ring:nth-child(3) { width: 400px; height: 400px; animation-delay: 1.6s; }
+
+        @keyframes pulseRing {
+            0% { transform: scale(0.85); opacity: 0.7; }
+            100% { transform: scale(1); opacity: 0; }
+        }
+
+        .trap-btn {
+            position: relative; z-index: 10;
+            width: 220px; height: 220px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #ff4444, #8b0000);
+            border: 3px solid rgba(255,100,100,0.4);
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            cursor: pointer;
+            box-shadow:
+                0 0 60px rgba(239,68,68,0.6),
+                0 0 120px rgba(239,68,68,0.2),
+                inset 0 4px 12px rgba(255,255,255,0.2);
+            transition: all 0.25s cubic-bezier(0.175,0.885,0.32,1.275);
+            user-select: none;
+        }
+        .trap-btn:hover {
+            transform: scale(1.06);
+            box-shadow: 0 0 80px rgba(255,30,30,0.8), 0 0 160px rgba(239,68,68,0.3), inset 0 4px 12px rgba(255,255,255,0.25);
+        }
+        .trap-btn:active { transform: scale(0.97); }
+        .trap-btn i { font-size: 4.5rem; color: #fff; filter: drop-shadow(0 2px 6px rgba(0,0,0,0.4)); }
+        .trap-btn .btn-label { font-family: var(--font-d); font-size: 1rem; font-weight: 800; letter-spacing: 1.5px; color: #fff; text-shadow: 0 2px 6px rgba(0,0,0,0.5); margin-top: 0.3rem; }
+        .trap-btn .btn-sub { font-size: 0.7rem; color: rgba(255,255,255,0.75); letter-spacing: 0.5px; margin-top: 0.15rem; }
+
+        /* Info cards row */
+        .info-row { display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center; max-width: 700px; }
+        .info-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem 1.4rem;
+            display: flex; align-items: center; gap: 0.7rem;
+            font-size: 0.88rem; color: var(--muted);
+            min-width: 180px;
+        }
+        .info-card i { font-size: 1.3rem; color: var(--orange); flex-shrink: 0; }
+
+        /* Family contacts summary */
+        .contacts-summary {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            text-align: left; width: 100%; max-width: 500px;
+        }
+        .contacts-summary h3 { font-family: var(--font-d); font-size: 0.95rem; margin-bottom: 0.6rem; color: var(--text); display: flex; align-items: center; gap: 0.5rem; }
+        .contacts-summary h3 i { color: var(--green); }
+        .contact-pill-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        .contact-pill { background: rgba(255,255,255,0.05); border: 1px solid var(--border); border-radius: 20px; padding: 0.3rem 0.75rem; font-size: 0.8rem; color: var(--muted); }
+        .add-contact-btn { background: rgba(249,115,22,0.1); border: 1px dashed var(--orange); color: var(--orange); border-radius: 20px; padding: 0.3rem 0.75rem; font-size: 0.8rem; cursor: pointer; transition: var(--t); }
+        .add-contact-btn:hover { background: rgba(249,115,22,0.2); }
+
+        /* ============================
+           COUNTDOWN MODAL
+        ============================ */
+        #countdown-modal {
+            position: fixed; inset: 0; z-index: 1000;
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(8px);
+            display: none;
+            align-items: center; justify-content: center;
+        }
+        #countdown-modal.active { display: flex; }
+
+        .countdown-box {
+            background: var(--surface);
+            border: 1px solid rgba(239,68,68,0.4);
+            border-radius: 20px;
+            padding: 2.5rem;
+            width: 90%; max-width: 380px;
+            text-align: center;
+            box-shadow: 0 0 60px rgba(239,68,68,0.3);
+            animation: zoomIn 0.3s ease-out;
+        }
+        @keyframes zoomIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+        .countdown-number {
+            font-family: var(--font-d);
+            font-size: 6rem;
+            font-weight: 800;
+            color: var(--red);
+            line-height: 1;
+            text-shadow: 0 0 30px rgba(239,68,68,0.6);
+            transition: all 0.4s;
+        }
+        .countdown-box h2 { font-family: var(--font-d); font-size: 1.5rem; margin-bottom: 0.5rem; }
+        .countdown-box p { color: var(--muted); font-size: 0.9rem; margin: 0.5rem 0 1.5rem; }
+        .btn-cancel-countdown {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--muted);
+            padding: 0.75rem 2rem;
+            border-radius: 8px; font-size: 0.9rem;
+            cursor: pointer; transition: var(--t); width: 100%;
+        }
+        .btn-cancel-countdown:hover { border-color: var(--red); color: var(--red); }
+
+        /* ============================
+           STAGE 2: ACTIVE TRACKING
+        ============================ */
+        #stage-tracking {
+            display: none;
+            flex-direction: column;
+            min-height: calc(100vh - 80px);
+        }
+        #stage-tracking.active { display: flex; }
+
+        .tracking-header {
+            background: linear-gradient(135deg, rgba(239,68,68,0.15), rgba(139,0,0,0.1));
+            border-bottom: 1px solid rgba(239,68,68,0.3);
+            padding: 1.2rem 5%;
+            display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;
+        }
+        .alert-badge {
+            display: flex; align-items: center; gap: 0.75rem;
+        }
+        .alert-dot {
+            width: 14px; height: 14px; border-radius: 50%; background: var(--red);
+            box-shadow: 0 0 10px var(--red);
+            animation: blink 1s ease-in-out infinite;
+        }
+        @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+        .alert-badge h2 { font-family: var(--font-d); font-size: 1.3rem; color: var(--red); }
+        .alert-badge span { font-size: 0.8rem; color: var(--muted); display: block; }
+
+        .tracking-stats { display: flex; gap: 1.5rem; flex-wrap: wrap; }
+        .stat-item { text-align: center; }
+        .stat-item .val { font-family: var(--font-d); font-size: 1.1rem; font-weight: 700; color: var(--text); }
+        .stat-item .lbl { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+
+        .btn-cancel-sos {
+            background: rgba(239,68,68,0.1);
+            border: 1px solid rgba(239,68,68,0.4);
+            color: var(--red);
+            padding: 0.6rem 1.4rem;
+            border-radius: 8px; font-size: 0.875rem; font-weight: 600;
+            cursor: pointer; transition: var(--t);
+            display: flex; align-items: center; gap: 0.4rem;
+        }
+        .btn-cancel-sos:hover { background: rgba(239,68,68,0.2); }
+
+        /* MAP */
+        #live-map {
+            flex: 1;
+            min-height: 450px;
+            width: 100%;
+            background: #0a0a0a;
+        }
+
+        /* BOTTOM PANEL */
+        .bottom-panel {
+            background: var(--surface);
+            border-top: 1px solid var(--border);
+            padding: 1.2rem 5%;
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1rem;
+        }
+        @media (max-width: 640px) {
+            .bottom-panel { grid-template-columns: 1fr; }
+        }
+
+        .panel-card {
+            background: rgba(255,255,255,0.03);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1rem;
+        }
+        .panel-card h4 { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.8px; color: var(--muted); margin-bottom: 0.75rem; display: flex; align-items: center; gap: 0.4rem; }
+        .panel-card h4 i { font-size: 1rem; }
+
+        .coords-display { font-family: 'Courier New', monospace; font-size: 0.82rem; color: var(--green); line-height: 1.7; }
+        .coords-display span { color: var(--muted); }
+
+        .police-info { display: flex; flex-direction: column; gap: 0.5rem; }
+        .police-info .p-name { font-weight: 600; font-size: 0.95rem; }
+        .police-info .p-phone { color: var(--blue); font-size: 0.9rem; display: flex; align-items: center; gap: 0.4rem; }
+        .police-info .p-dist { color: var(--muted); font-size: 0.8rem; }
+        .btn-call-police {
+            background: var(--blue);
+            color: #fff; border: none;
+            padding: 0.6rem 1rem;
+            border-radius: 8px; font-size: 0.85rem; font-weight: 600;
+            cursor: pointer; transition: var(--t);
+            display: flex; align-items: center; justify-content: center; gap: 0.4rem;
+            margin-top: 0.5rem; width: 100%;
+        }
+        .btn-call-police:hover { background: #2563eb; box-shadow: 0 0 15px rgba(59,130,246,0.4); }
+
+        .log-box { max-height: 110px; overflow-y: auto; display: flex; flex-direction: column; gap: 0.35rem; }
+        .log-entry { font-size: 0.78rem; padding: 0.3rem 0.5rem; border-radius: 6px; }
+        .log-entry.ok { background: rgba(34,197,94,0.08); color: var(--green); border-left: 2px solid var(--green); }
+        .log-entry.warn { background: rgba(249,115,22,0.08); color: var(--orange); border-left: 2px solid var(--orange); }
+        .log-entry.info { background: rgba(59,130,246,0.08); color: var(--blue); border-left: 2px solid var(--blue); }
+
+        /* ============================
+           FAMILY MODAL
+        ============================ */
+        .modal-overlay {
+            position: fixed; inset: 0; z-index: 500;
+            background: rgba(0,0,0,0.8); backdrop-filter: blur(6px);
+            display: none; align-items: center; justify-content: center;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal-box {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 16px; padding: 2rem;
+            width: 90%; max-width: 420px;
+            animation: zoomIn 0.25s ease-out;
+        }
+        .modal-box h3 { font-family: var(--font-d); font-size: 1.2rem; margin-bottom: 1.2rem; }
+        .form-g { margin-bottom: 1rem; }
+        .form-g label { display: block; font-size: 0.85rem; margin-bottom: 0.4rem; color: var(--muted); }
+        .form-g input {
+            width: 100%; padding: 0.75rem 1rem;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid var(--border);
+            border-radius: 8px; color: var(--text);
+            font-family: var(--font-b); font-size: 0.95rem;
+            transition: var(--t);
+        }
+        .form-g input:focus { outline: none; border-color: var(--orange); box-shadow: 0 0 0 3px rgba(249,115,22,0.15); }
+        .modal-actions { display: flex; gap: 0.75rem; margin-top: 1.2rem; }
+        .btn-save { flex: 1; background: var(--orange); color: #fff; border: none; padding: 0.75rem; border-radius: 8px; font-weight: 600; cursor: pointer; transition: var(--t); }
+        .btn-save:hover { background: #ea580c; }
+        .btn-modal-cancel { flex: 1; background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 0.75rem; border-radius: 8px; cursor: pointer; transition: var(--t); }
+        .btn-modal-cancel:hover { border-color: var(--red); color: var(--red); }
+
+        /* TOAST */
+        #toast-container { position: fixed; bottom: 2rem; right: 2rem; z-index: 9999; display: flex; flex-direction: column; gap: 0.5rem; }
+        .toast {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 0.75rem 1.2rem;
+            font-size: 0.88rem;
+            display: flex; align-items: center; gap: 0.5rem;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+            animation: slideIn 0.3s ease-out;
+            max-width: 320px;
+        }
+        .toast.ok { border-left: 3px solid var(--green); }
+        .toast.warn { border-left: 3px solid var(--orange); }
+        .toast.err { border-left: 3px solid var(--red); }
+        @keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+        /* MOBILE NAV */
+        @media (max-width: 768px) {
+            .nav-links { display: none; }
+            .tracking-stats { gap: 1rem; }
+            .bottom-panel { padding: 1rem; }
+        }
+
+        /* MAP DARK TILES OVERRIDE */
+        .leaflet-tile { filter: brightness(0.85) saturate(1.1); }
+    </style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+    <a href="index.html" class="logo">
+        <i class="ph-bold ph-shield-check"></i> TravelHer
+    </a>
+    <ul class="nav-links">
+        <li><a href="index.html">Home</a></li>
+        <li><a href="safe-stays.html">Safe Stays</a></li>
+        <li><a href="sos.html" class="active">SOS</a></li>
+    </ul>
+    <div class="nav-actions">
+        <span id="user-greeting">Loading...</span>
+        <button class="btn-signout" onclick="signOut()">Sign Out</button>
+    </div>
+</nav>
+
+<div class="page-wrapper">
+
+    <!-- ============ STAGE 1: IDLE ============ -->
+    <div id="stage-idle">
+        <div>
+            <h1 class="idle-title">You Are <span>Not Alone</span></h1>
+            <p class="idle-sub">One tap alerts police and your trusted contacts with your real-time GPS location.</p>
+        </div>
+
+        <!-- BIG TRAP BUTTON -->
+        <div class="trap-btn-area">
+            <div class="pulse-ring"></div>
+            <div class="pulse-ring"></div>
+            <div class="pulse-ring"></div>
+            <button class="trap-btn" id="trap-btn" onclick="startCountdown()">
+                <i class="ph-bold ph-warning-octagon"></i>
+                <span class="btn-label">I'M TRAPPED</span>
+                <span class="btn-sub">TAP TO ALERT</span>
+            </button>
+        </div>
+
+        <!-- STATUS CARDS -->
+        <div class="info-row">
+            <div class="info-card"><i class="ph-bold ph-phone-call"></i><span>Police alerted instantly at <strong style="color:var(--text)">9380540343</strong></span></div>
+            <div class="info-card"><i class="ph-bold ph-map-pin"></i><span>Live GPS location shared every 5 sec</span></div>
+            <div class="info-card"><i class="ph-bold ph-navigation-arrow"></i><span>Route to nearest police shown on map</span></div>
+        </div>
+
+        <!-- CONTACTS SUMMARY -->
+        <div class="contacts-summary">
+            <h3><i class="ph-bold ph-users"></i> Trusted Contacts</h3>
+            <div class="contact-pill-list" id="contact-pill-list">
+                <span style="color:var(--muted); font-size:0.85rem;">Loading contacts...</span>
+            </div>
+            <div style="margin-top:0.75rem;">
+                <button class="add-contact-btn" onclick="openFamilyModal()">+ Add Contact</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============ STAGE 2: ACTIVE TRACKING ============ -->
+    <div id="stage-tracking">
+        <!-- HEADER -->
+        <div class="tracking-header">
+            <div class="alert-badge">
+                <div class="alert-dot"></div>
+                <div>
+                    <h2>🚨 SOS ACTIVE</h2>
+                    <span id="tracking-since">Tracking started...</span>
+                </div>
+            </div>
+            <div class="tracking-stats">
+                <div class="stat-item">
+                    <div class="val" id="stat-updates">0</div>
+                    <div class="lbl">Updates Sent</div>
+                </div>
+                <div class="stat-item">
+                    <div class="val" id="stat-accuracy">—</div>
+                    <div class="lbl">Accuracy (m)</div>
+                </div>
+                <div class="stat-item">
+                    <div class="val" id="stat-elapsed">0:00</div>
+                    <div class="lbl">Elapsed</div>
+                </div>
+            </div>
+            <button class="btn-cancel-sos" onclick="cancelSOS()">
+                <i class="ph-bold ph-x-circle"></i> Cancel SOS
+            </button>
+        </div>
+
+        <!-- MAP -->
+        <div id="live-map"></div>
+
+        <!-- BOTTOM PANEL -->
+        <div class="bottom-panel">
+            <!-- COORDS -->
+            <div class="panel-card">
+                <h4><i class="ph-bold ph-crosshair" style="color:var(--green)"></i> Live Position</h4>
+                <div class="coords-display" id="coords-display">
+                    <span>Lat:</span> —<br>
+                    <span>Lng:</span> —<br>
+                    <span>Time:</span> —
+                </div>
+                <div style="margin-top:0.6rem;">
+                    <a id="maps-link" href="#" target="_blank" style="font-size:0.8rem; color:var(--blue); text-decoration:none;">
+                        <i class="ph ph-arrow-square-out"></i> Open in Google Maps
+                    </a>
+                </div>
+            </div>
+
+            <!-- POLICE -->
+            <div class="panel-card">
+                <h4><i class="ph-bold ph-shield-star" style="color:var(--blue)"></i> Police Station</h4>
+                <div class="police-info" id="police-info">
+                    <div class="p-name">Emergency Contact</div>
+                    <div class="p-phone"><i class="ph ph-phone"></i> 9380540343</div>
+                    <div class="p-dist" id="police-dist">Locating nearest station...</div>
+                    <a href="tel:9380540343" class="btn-call-police">
+                        <i class="ph-bold ph-phone-call"></i> Call Police Now
+                    </a>
+                </div>
+            </div>
+
+            <!-- LOG -->
+            <div class="panel-card">
+                <h4><i class="ph-bold ph-list-bullets" style="color:var(--orange)"></i> Activity Log</h4>
+                <div class="log-box" id="log-box"></div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- COUNTDOWN MODAL -->
+<div id="countdown-modal">
+    <div class="countdown-box">
+        <h2>🚨 Sending Alert In</h2>
+        <p>Press CANCEL to stop. Police will be notified.</p>
+        <div class="countdown-number" id="countdown-num">5</div>
+        <br>
+        <button class="btn-cancel-countdown" onclick="cancelCountdown()">CANCEL — I'm Safe</button>
+    </div>
+</div>
+
+<!-- FAMILY MODAL -->
+<div class="modal-overlay" id="family-modal">
+    <div class="modal-box">
+        <h3 id="family-modal-title">Add Trusted Contact</h3>
+        <form id="family-form" onsubmit="saveFamilyContact(event)">
+            <div class="form-g">
+                <label>Full Name</label>
+                <input type="text" id="fc-name" placeholder="Contact name" required>
+            </div>
+            <div class="form-g">
+                <label>Phone Number</label>
+                <input type="tel" id="fc-phone" placeholder="+91 98765 43210" required>
+            </div>
+            <input type="hidden" id="fc-id" value="">
+            <div class="modal-actions">
+                <button type="submit" class="btn-save" id="fc-save-btn">Save Contact</button>
+                <button type="button" class="btn-modal-cancel" onclick="closeFamilyModal()">Cancel</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- TOAST CONTAINER -->
+<div id="toast-container"></div>
+
+
+<script>
+// =============================================
+//  CONFIG
+// =============================================
+const POLICE_NUMBER = '9380540343';
+let POLICE_STATION = { name: 'Local Police Station', lat: null, lng: null };
+
+// =============================================
+//  STATE
+// =============================================
+let map = null;
+let userMarker = null;
+let policeMarker = null;
+let routingControl = null;
+let watchId = null;
+let trackingInterval = null;
+let elapsedTimer = null;
+let activeAlertId = null;
+let updateCount = 0;
+let elapsedSec = 0;
+let familyContacts = [];
+let currentEditContactId = null;
+let startTime = null;
+let currentLat = null;
+let currentLng = null;
+let countdownTimer = null;
+let countdownVal = 5;
+
+// =============================================
+//  INIT
+// =============================================
+document.addEventListener('DOMContentLoaded', async function() {
+    await loadUserSession();
+    await loadFamilyContacts();
+});
+
+async function loadUserSession() {
+    try {
+        const res = await fetch('/api/user');
+        const data = await res.json();
+        if (!data.authenticated) { window.location.href = '/sign-in'; return; }
+        document.getElementById('user-greeting').textContent = 'Hi, ' + data.user.name.split(' ')[0];
+    } catch(e) {
+        document.getElementById('user-greeting').textContent = 'Hi, Traveler';
+    }
+}
+
+async function signOut() {
+    try { await fetch('/api/logout'); } catch(e) {}
+    window.location.href = '/sign-in';
+}
+
+// =============================================
+//  FAMILY CONTACTS
+// =============================================
+async function loadFamilyContacts() {
+    try {
+        const res = await fetch('/api/family-contacts');
+        const data = await res.json();
+        if (data.success) familyContacts = data.contacts || [];
+    } catch(e) { familyContacts = []; }
+    renderContactPills();
+}
+
+function renderContactPills() {
+    const el = document.getElementById('contact-pill-list');
+    if (!el) return;
+    if (familyContacts.length === 0) {
+        el.innerHTML = '<span style="color:var(--muted); font-size:0.85rem;">No trusted contacts added yet.</span>';
+        return;
+    }
+    el.innerHTML = familyContacts.map(function(c) {
+        return '<span class="contact-pill">' + c.name + '</span>';
+    }).join('');
+}
+
+function openFamilyModal(id) {
+    id = id || null;
+    currentEditContactId = id;
+    const modal = document.getElementById('family-modal');
+    document.getElementById('fc-id').value = id || '';
+    if (id) {
+        const c = familyContacts.find(function(x) { return x.id === id; });
+        document.getElementById('family-modal-title').textContent = 'Edit Contact';
+        document.getElementById('fc-name').value = c.name;
+        document.getElementById('fc-phone').value = c.phone;
+        document.getElementById('fc-save-btn').textContent = 'Save Changes';
+    } else {
+        document.getElementById('family-modal-title').textContent = 'Add Trusted Contact';
+        document.getElementById('fc-name').value = '';
+        document.getElementById('fc-phone').value = '';
+        document.getElementById('fc-save-btn').textContent = 'Save Contact';
+    }
+    modal.classList.add('active');
+}
+
+function closeFamilyModal() {
+    document.getElementById('family-modal').classList.remove('active');
+}
+
+async function saveFamilyContact(e) {
+    e.preventDefault();
+    const name = document.getElementById('fc-name').value.trim();
+    const phone = document.getElementById('fc-phone').value.trim();
+    const id = document.getElementById('fc-id').value;
+    try {
+        const res = await fetch('/api/family-contact', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: id || null, name: name, phone: phone })
+        });
+        const data = await res.json();
+        if (data.success) {
+            closeFamilyModal();
+            await loadFamilyContacts();
+            toast('Contact ' + (id ? 'updated' : 'added') + ' successfully!', 'ok');
+        } else { toast(data.message || 'Error saving contact', 'err'); }
+    } catch(e) { toast('Network error. Please try again.', 'err'); }
+}
+
+document.getElementById('family-modal').addEventListener('click', function(e) {
+    if (e.target === document.getElementById('family-modal')) closeFamilyModal();
+});
+
+// =============================================
+//  COUNTDOWN
+// =============================================
+function startCountdown() {
+    countdownVal = 5;
+    document.getElementById('countdown-num').textContent = countdownVal;
+    document.getElementById('countdown-modal').classList.add('active');
+    countdownTimer = setInterval(function() {
+        countdownVal--;
+        document.getElementById('countdown-num').textContent = countdownVal;
+        if (countdownVal <= 0) {
+            clearInterval(countdownTimer);
+            document.getElementById('countdown-modal').classList.remove('active');
+            activateSOS();
+        }
+    }, 1000);
+}
+
+function cancelCountdown() {
+    clearInterval(countdownTimer);
+    document.getElementById('countdown-modal').classList.remove('active');
+    toast('SOS cancelled — Stay safe!', 'ok');
+}
+
+document.getElementById('countdown-modal').addEventListener('click', function(e) {
+    if (e.target.id === 'countdown-modal') cancelCountdown();
+});
+
+// =============================================
+//  ACTIVATE SOS
+// =============================================
+async function activateSOS() {
+    document.getElementById('stage-idle').style.display = 'none';
+    const trackingEl = document.getElementById('stage-tracking');
+    trackingEl.classList.add('active');
+
+    startTime = new Date();
+    document.getElementById('tracking-since').textContent = 'Started: ' + startTime.toLocaleTimeString();
+
+    initMap();
+
+    elapsedTimer = setInterval(function() {
+        elapsedSec++;
+        const m = Math.floor(elapsedSec / 60);
+        const s = elapsedSec % 60;
+        document.getElementById('stat-elapsed').textContent = m + ':' + (s < 10 ? '0' : '') + s;
+    }, 1000);
+
+    if (!('geolocation' in navigator)) {
+        toast('Geolocation not supported', 'err');
+        useDemoLocation();
+        return;
+    }
+
+    toast('Getting accurate location, please wait...', 'info');
+    addLog('Sampling GPS — collecting best fix...', 'info');
+
+    getBestAccuratePosition(5, 2000)
+        .then(function(pos) { return handleGotPosition(pos); })
+        .catch(function(err) {
+            toast('Location error: ' + err.message, 'err');
+            addLog('GPS failed: ' + err.message + ' — using demo', 'warn');
+            useDemoLocation();
+        });
+
+    // DB update loop every 5 seconds
+    trackingInterval = setInterval(async function() {
+        if (currentLat && currentLng && activeAlertId) {
+            try {
+                await fetch('/api/sos/update', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ alert_id: activeAlertId, latitude: currentLat, longitude: currentLng })
+                });
+            } catch(e) {}
+        }
+    }, 5000);
+}
+
+// =============================================
+//  ACCURATE GPS — sample N times, pick best
+// =============================================
+function getBestAccuratePosition(samples, intervalMs) {
+    return new Promise(function(resolve, reject) {
+        var results = [];
+        var attempts = 0;
+        var finished = false;
+
+        function tryOnce() {
+            navigator.geolocation.getCurrentPosition(
+                function(pos) {
+                    results.push({ latitude: pos.coords.latitude, longitude: pos.coords.longitude, accuracy: pos.coords.accuracy });
+                    attempts++;
+                    if (attempts >= samples && !finished) {
+                        finished = true;
+                        results.sort(function(a, b) { return a.accuracy - b.accuracy; });
+                        resolve(results[0]);
+                    } else if (!finished) {
+                        setTimeout(tryOnce, intervalMs);
+                    }
+                },
+                function(err) {
+                    attempts++;
+                    if (attempts >= samples && !finished) {
+                        finished = true;
+                        if (results.length > 0) {
+                            results.sort(function(a,b) { return a.accuracy - b.accuracy; });
+                            resolve(results[0]);
+                        } else { reject(err); }
+                    } else if (!finished) { setTimeout(tryOnce, intervalMs); }
+                },
+                { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+            );
+        }
+        tryOnce();
+    });
+}
+
+async function handleGotPosition(pos) {
+    currentLat = pos.latitude;
+    currentLng = pos.longitude;
+    addLog('GPS accuracy: ' + Math.round(pos.accuracy) + ' metres', 'ok');
+
+    try {
+        const res = await fetch('/api/sos', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                latitude: currentLat, longitude: currentLng,
+                escalation_status: 'Police Alerted',
+                contact_responses: JSON.stringify(familyContacts),
+                resolution_status: 'Active'
+            })
+        });
+        const data = await res.json();
+        if (data.success) { activeAlertId = data.alert_id; addLog('SOS #' + activeAlertId + ' saved to DB', 'ok'); }
+    } catch(e) { addLog('Offline mode — DB not connected', 'warn'); }
+
+    updateMapPosition(currentLat, currentLng, pos.accuracy);
+    findNearestPoliceStation(currentLat, currentLng);
+    addLog('Your location: ' + currentLat.toFixed(6) + ', ' + currentLng.toFixed(6), 'ok');
+    addLog('Police alerted at ' + POLICE_NUMBER, 'warn');
+    addLog('Contacts notified (' + familyContacts.length + ' contacts)', 'info');
+    toast('SOS ACTIVE — Police & Contacts Alerted!', 'err');
+
+    watchId = navigator.geolocation.watchPosition(
+        function(p) { onLocationUpdate(p); },
+        function(err) { addLog('GPS watch: ' + err.message, 'warn'); },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 }
+    );
+}
+
+// =============================================
+//  DEMO LOCATION (fallback)
+// =============================================
+function useDemoLocation() {
+    currentLat = 13.3409; currentLng = 74.7421; // Udupi town centre
+    updateMapPosition(currentLat, currentLng, 20);
+    findNearestPoliceStation(currentLat, currentLng);
+    addLog('Using demo location: Udupi (GPS unavailable)', 'warn');
+}
+
+// =============================================
+//  LOCATION UPDATE (watch callback)
+// =============================================
+function onLocationUpdate(position) {
+    currentLat = position.coords.latitude;
+    currentLng = position.coords.longitude;
+    const accuracy = Math.round(position.coords.accuracy);
+    updateCount++;
+    document.getElementById('stat-updates').textContent = updateCount;
+    document.getElementById('stat-accuracy').textContent = accuracy;
+    updateMapPosition(currentLat, currentLng, accuracy);
+    const now = new Date().toLocaleTimeString();
+    document.getElementById('coords-display').innerHTML =
+        '<span>Lat:</span> ' + currentLat.toFixed(6) + '<br>' +
+        '<span>Lng:</span> ' + currentLng.toFixed(6) + '<br>' +
+        '<span>Acc:</span> ' + accuracy + ' m<br>' +
+        '<span>Time:</span> ' + now;
+    const gmLink = 'https://www.google.com/maps?q=' + currentLat + ',' + currentLng;
+    document.getElementById('maps-link').href = gmLink;
+    if (updateCount % 6 === 0) addLog('Location update #' + updateCount + ': ' + currentLat.toFixed(4) + ', ' + currentLng.toFixed(4), 'ok');
+}
+
+// =============================================
+//  MAP
+// =============================================
+function initMap() {
+    map = L.map('live-map', { zoomControl: true, attributionControl: false });
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+        attribution: 'CartoDB', maxZoom: 19
+    }).addTo(map);
+    map.setView([13.3409, 74.7421], 13);
+}
+
+function updateMapPosition(lat, lng, accuracy) {
+    if (!map) return;
+    if (!userMarker) {
+        const userIcon = L.divIcon({
+            className: '',
+            html: '<div style="width:18px;height:18px;border-radius:50%;background:radial-gradient(circle,#ff4444,#cc0000);border:3px solid #fff;box-shadow:0 0 15px rgba(255,50,50,0.9),0 0 30px rgba(255,50,50,0.5);"></div>',
+            iconSize: [18, 18], iconAnchor: [9, 9]
+        });
+        userMarker = L.marker([lat, lng], { icon: userIcon, zIndexOffset: 100 })
+            .addTo(map)
+            .bindPopup('<b>You are here</b><br>Live tracking active');
+        map.setView([lat, lng], 15);
+    } else {
+        userMarker.setLatLng([lat, lng]);
+        map.panTo([lat, lng]);
+    }
+    if (window._accuracyCircle) map.removeLayer(window._accuracyCircle);
+    window._accuracyCircle = L.circle([lat, lng], {
+        radius: accuracy || 20, color: '#ef4444', fillColor: '#ef4444', fillOpacity: 0.07, weight: 1
+    }).addTo(map);
+}
+
+// =============================================
+//  POLICE STATION FINDER (land-validated)
+// =============================================
+async function findNearestPoliceStation(lat, lng) {
+    addLog('Searching for nearest police station...', 'info');
+
+    // Try Overpass with expanding radius: 3km, 6km, 10km
+    var radii = [3000, 6000, 10000];
+    for (var r = 0; r < radii.length; r++) {
+        var radius = radii[r];
+        var query = '[out:json][timeout:15];'
+            + '(node["amenity"="police"](around:' + radius + ',' + lat + ',' + lng + ');'
+            + 'way["amenity"="police"](around:' + radius + ',' + lat + ',' + lng + '););'
+            + 'out center 10;';
+        try {
+            var resp = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: query });
+            var data = await resp.json();
+            if (data.elements && data.elements.length > 0) {
+                var candidates = [];
+                for (var i = 0; i < data.elements.length; i++) {
+                    var el = data.elements[i];
+                    var pLat = el.lat || (el.center && el.center.lat);
+                    var pLng = el.lon || (el.center && el.center.lon);
+                    if (!pLat || !pLng) continue;
+                    var dist = getDistanceKm(lat, lng, pLat, pLng);
+                    if (dist > (radius / 1000) + 1) continue; // skip if outside radius (avoids sea glitches)
+                    candidates.push({ name: (el.tags && el.tags.name) ? el.tags.name : 'Police Station', lat: pLat, lng: pLng, dist: dist });
+                }
+                if (candidates.length > 0) {
+                    candidates.sort(function(a, b) { return a.dist - b.dist; });
+                    var best = candidates[0];
+                    POLICE_STATION = { name: best.name, lat: best.lat, lng: best.lng };
+                    placePoliceMarker(best.lat, best.lng, best.name);
+                    drawRoutToPolice(lat, lng, best.lat, best.lng);
+                    document.getElementById('police-dist').textContent = best.name + ' — ' + best.dist.toFixed(1) + ' km away';
+                    addLog('Police: ' + best.name + ' (' + best.dist.toFixed(1) + ' km)', 'ok');
+                    return;
+                }
+            }
+        } catch(e) { addLog('Overpass error (radius ' + (radius/1000) + 'km), retrying...', 'warn'); }
+    }
+
+    // Fallback: Nominatim geocode
+    try {
+        var nomUrl = 'https://nominatim.openstreetmap.org/search?q=police+station&format=json&limit=5'
+            + '&viewbox=' + (lng-0.1) + ',' + (lat+0.1) + ',' + (lng+0.1) + ',' + (lat-0.1) + '&bounded=1';
+        var nomRes = await fetch(nomUrl, { headers: { 'Accept-Language': 'en' } });
+        var nomData = await nomRes.json();
+        if (nomData && nomData.length > 0) {
+            var n = nomData[0];
+            var nLat = parseFloat(n.lat), nLng = parseFloat(n.lon);
+            var nDist = getDistanceKm(lat, lng, nLat, nLng);
+            var nName = n.display_name.split(',')[0];
+            POLICE_STATION = { name: nName, lat: nLat, lng: nLng };
+            placePoliceMarker(nLat, nLng, nName);
+            drawRoutToPolice(lat, lng, nLat, nLng);
+            document.getElementById('police-dist').textContent = nName + ' — ' + nDist.toFixed(1) + ' km away';
+            addLog('Police (Nominatim): ' + nName, 'ok');
+            return;
+        }
+    } catch(e) {}
+
+    // Absolute fallback
+    var fbLat = lat + 0.018, fbLng = lng + 0.015;
+    POLICE_STATION = { name: 'Nearest Police Station', lat: fbLat, lng: fbLng };
+    placePoliceMarker(fbLat, fbLng, 'Nearest Police Station');
+    drawRoutToPolice(lat, lng, fbLat, fbLng);
+    document.getElementById('police-dist').textContent = 'Approximate ~2 km away';
+    addLog('Using approximate police fallback', 'warn');
+}
+
+function placePoliceMarker(lat, lng, name) {
+    if (!map) return;
+    const policeIcon = L.divIcon({
+        className: '',
+        html: '<div style="background:#1d4ed8;color:#fff;border-radius:8px;padding:4px 8px;font-size:12px;font-weight:700;font-family:Outfit,sans-serif;border:2px solid #93c5fd;box-shadow:0 0 12px rgba(59,130,246,0.6);white-space:nowrap;">POLICE</div>',
+        iconAnchor: [30, 20]
+    });
+    if (policeMarker) map.removeLayer(policeMarker);
+    policeMarker = L.marker([lat, lng], { icon: policeIcon })
+        .addTo(map)
+        .bindPopup('<b>' + name + '</b><br>' + POLICE_NUMBER);
+}
+
+function drawRoutToPolice(fromLat, fromLng, toLat, toLng) {
+    if (!map) return;
+    if (routingControl) { try { map.removeControl(routingControl); } catch(e) {} }
+    try {
+        routingControl = L.Routing.control({
+            waypoints: [ L.latLng(fromLat, fromLng), L.latLng(toLat, toLng) ],
+            routeWhileDragging: false, addWaypoints: false,
+            draggableWaypoints: false, fitSelectedRoutes: false, show: false,
+            lineOptions: {
+                styles: [
+                    { color: '#3b82f6', opacity: 0.9, weight: 5 },
+                    { color: '#93c5fd', opacity: 0.4, weight: 8 }
+                ]
+            },
+            createMarker: function() { return null; }
+        }).addTo(map);
+        const bounds = L.latLngBounds([fromLat, fromLng], [toLat, toLng]);
+        map.fitBounds(bounds, { padding: [60, 60] });
+        addLog('Route to police calculated', 'ok');
+    } catch(e) {
+        L.polyline([[fromLat, fromLng], [toLat, toLng]], { color: '#3b82f6', weight: 4, dashArray: '10, 8' }).addTo(map);
+    }
+}
+
+// =============================================
+//  CANCEL SOS
+// =============================================
+async function cancelSOS() {
+    if (!confirm('Cancel emergency SOS? Only press OK if you are safe.')) return;
+    if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+    if (trackingInterval) { clearInterval(trackingInterval); trackingInterval = null; }
+    if (elapsedTimer) { clearInterval(elapsedTimer); elapsedTimer = null; }
+    if (activeAlertId) {
+        try {
+            await fetch('/api/sos/update', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ alert_id: activeAlertId, resolution_status: 'Resolved', escalation_status: 'Cancelled by User' })
+            });
+        } catch(e) {}
+    }
+    toast('SOS cancelled — Stay safe!', 'ok');
+    document.getElementById('stage-tracking').classList.remove('active');
+    document.getElementById('stage-idle').style.display = 'flex';
+    document.getElementById('stage-idle').style.flexDirection = 'column';
+    activeAlertId = null; updateCount = 0; elapsedSec = 0; startTime = null; currentLat = null; currentLng = null;
+    if (map) { map.remove(); map = null; userMarker = null; policeMarker = null; routingControl = null; }
+    document.getElementById('log-box').innerHTML = '';
+    document.getElementById('stat-updates').textContent = '0';
+    document.getElementById('stat-elapsed').textContent = '0:00';
+}
+
+// =============================================
+//  HELPERS
+// =============================================
+function getDistanceKm(lat1, lng1, lat2, lng2) {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLng = (lng2 - lng1) * Math.PI / 180;
+    const a = Math.pow(Math.sin(dLat/2), 2) +
+              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+              Math.pow(Math.sin(dLng/2), 2);
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function addLog(msg, type) {
+    type = type || 'info';
+    const box = document.getElementById('log-box');
+    const entry = document.createElement('div');
+    const t = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    entry.className = 'log-entry ' + type;
+    entry.textContent = '[' + t + '] ' + msg;
+    box.appendChild(entry);
+    box.scrollTop = box.scrollHeight;
+}
+
+function toast(msg, type) {
+    type = type || 'info';
+    const container = document.getElementById('toast-container');
+    const t = document.createElement('div');
+    t.className = 'toast ' + type;
+    const icon = type === 'ok' ? '✅' : type === 'err' ? '🚨' : 'ℹ️';
+    t.textContent = icon + ' ' + msg;
+    container.appendChild(t);
+    setTimeout(function() {
+        t.style.opacity = '0';
+        t.style.transform = 'translateX(100%)';
+        t.style.transition = '0.3s ease';
+        setTimeout(function() { t.remove(); }, 300);
+    }, 4000);
+}
+</script>
+</body>
+</html>

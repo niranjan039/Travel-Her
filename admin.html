@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TravelHer | Admin Dashboard</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;700;800&display=swap" rel="stylesheet">
+    <!-- Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <!-- Leaflet JS & CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <style>
+        :root {
+            --bg-color: #050505;
+            --surface-color: #111111;
+            --surface-glass: rgba(17, 17, 17, 0.7);
+            --border-color: rgba(255, 255, 255, 0.1);
+            --primary: #f97316;
+            --primary-hover: #ea580c;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
+            --success: #10b981;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --font-display: 'Outfit', sans-serif;
+            --font-body: 'Inter', sans-serif;
+            --transition: 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: var(--font-body);
+            line-height: 1.6;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        /* Navigation */
+        nav {
+            position: fixed;
+            top: 0;
+            width: 100%;
+            padding: 1rem 5%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 1000;
+            background: var(--surface-glass);
+            backdrop-filter: blur(10px);
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .logo {
+            font-family: var(--font-display);
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--text-main);
+            text-decoration: none;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .logo i {
+            color: var(--primary);
+        }
+
+        .nav-links {
+            display: flex;
+            gap: 2rem;
+            list-style: none;
+        }
+
+        .nav-links a {
+            color: var(--text-muted);
+            text-decoration: none;
+            font-weight: 500;
+            font-size: 0.95rem;
+            transition: var(--transition);
+        }
+
+        .nav-links a:hover, .nav-links a.active {
+            color: var(--primary);
+        }
+
+        .sign-out-btn {
+            background: transparent;
+            color: var(--danger);
+            border: 1px solid var(--danger);
+            padding: 0.5rem 1.2rem;
+            border-radius: 8px;
+            text-decoration: none;
+            font-weight: 600;
+            font-size: 0.9rem;
+            transition: var(--transition);
+        }
+
+        .sign-out-btn:hover {
+            background: var(--danger);
+            color: #fff;
+            box-shadow: 0 0 15px rgba(239, 68, 68, 0.4);
+        }
+
+        /* Main Workspace Layout */
+        main {
+            flex: 1;
+            margin-top: 5rem;
+            padding: 2rem 5%;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        .admin-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .admin-title h1 {
+            font-family: var(--font-display);
+            font-size: 2.2rem;
+            font-weight: 800;
+            background: linear-gradient(90deg, #f97316, #fb923c);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .admin-title p {
+            color: var(--text-muted);
+            font-size: 0.95rem;
+        }
+
+        /* Tabs Menu */
+        .tabs-container {
+            display: flex;
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 0.35rem;
+            width: fit-content;
+            gap: 0.25rem;
+        }
+
+        .tab-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .tab-btn:hover {
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.03);
+        }
+
+        .tab-btn.active {
+            color: #fff;
+            background: var(--primary);
+            box-shadow: 0 4px 12px rgba(249, 115, 22, 0.3);
+        }
+
+        /* Tabs Panels */
+        .tab-panel {
+            display: none;
+            animation: fadeIn 0.4s ease;
+        }
+
+        .tab-panel.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* General Tables and Cards styling */
+        .card-panel {
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 2rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            margin-bottom: 2rem;
+        }
+
+        .panel-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 1.5rem;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .panel-header h2 {
+            font-family: var(--font-display);
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .btn-primary {
+            background-color: var(--primary);
+            color: #fff;
+            border: none;
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 600;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .btn-primary:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-1px);
+            box-shadow: 0 4px 15px rgba(249, 115, 22, 0.4);
+        }
+
+        /* SOS Tab Grid layout (Split view) */
+        .sos-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+            height: calc(100vh - 280px);
+            min-height: 500px;
+        }
+
+        @media (max-width: 1024px) {
+            .sos-grid {
+                grid-template-columns: 1fr;
+                height: auto;
+            }
+            .map-container {
+                height: 400px !important;
+            }
+        }
+
+        .alerts-list-wrapper {
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            overflow-y: auto;
+            height: 100%;
+        }
+
+        .alert-item {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.2rem;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .alert-item:hover, .alert-item.selected {
+            background: rgba(255, 255, 255, 0.05);
+            border-color: var(--primary);
+        }
+
+        .alert-item.active-alert {
+            border-color: rgba(239, 68, 68, 0.4);
+            background: rgba(239, 68, 68, 0.03);
+        }
+
+        .alert-item.active-alert.selected {
+            border-color: var(--danger);
+            background: rgba(239, 68, 68, 0.06);
+        }
+
+        .alert-info {
+            display: flex;
+            flex-direction: column;
+            gap: 0.25rem;
+        }
+
+        .alert-user {
+            font-family: var(--font-display);
+            font-size: 1.1rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .alert-badge {
+            background: rgba(239, 68, 68, 0.2);
+            color: var(--danger);
+            font-size: 0.7rem;
+            padding: 0.15rem 0.5rem;
+            border-radius: 20px;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            text-transform: uppercase;
+            animation: pulse-border 1.5s infinite;
+        }
+
+        .alert-badge.resolved {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-muted);
+            animation: none;
+        }
+
+        .alert-time {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .alert-coords {
+            font-size: 0.85rem;
+            font-family: monospace;
+            color: var(--primary);
+        }
+
+        .alert-actions {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .map-container-wrapper {
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+        }
+
+        .map-container {
+            flex: 1;
+            width: 100%;
+            z-index: 1;
+        }
+
+        .map-placeholder {
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            font-size: 1rem;
+            background: rgba(0, 0, 0, 0.2);
+            flex-direction: column;
+            gap: 1rem;
+            padding: 2rem;
+            text-align: center;
+        }
+
+        .map-header {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            background: rgba(255, 255, 255, 0.01);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+        }
+
+        .map-title h3 {
+            font-family: var(--font-display);
+            font-size: 1.2rem;
+            font-weight: 700;
+        }
+
+        .map-title p {
+            font-size: 0.8rem;
+            color: var(--text-muted);
+        }
+
+        .btn-resolve {
+            background-color: var(--danger);
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-weight: 600;
+            font-size: 0.85rem;
+            cursor: pointer;
+            transition: var(--transition);
+            display: flex;
+            align-items: center;
+            gap: 0.4rem;
+        }
+
+        .btn-resolve:hover {
+            background-color: var(--danger-hover);
+        }
+
+        /* Custom pulsating marker icon style */
+        .pulsating-marker {
+            background: var(--danger);
+            border: 2px solid white;
+            border-radius: 50%;
+            box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+            animation: pulse-marker 1.5s infinite;
+        }
+
+        /* Database Tables Styling */
+        .table-responsive {
+            width: 100%;
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+        }
+
+        th {
+            background: rgba(255, 255, 255, 0.02);
+            color: var(--text-muted);
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        td {
+            padding: 1rem 1.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+            font-size: 0.95rem;
+        }
+
+        tr:hover td {
+            background: rgba(255, 255, 255, 0.01);
+        }
+
+        /* Action icons */
+        .btn-icon {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            cursor: pointer;
+            font-size: 1.2rem;
+            transition: var(--transition);
+            padding: 0.4rem;
+            border-radius: 6px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .btn-icon:hover {
+            color: var(--danger);
+            background: rgba(239, 68, 68, 0.1);
+        }
+
+        .btn-icon.edit:hover {
+            color: var(--primary);
+            background: rgba(249, 115, 22, 0.1);
+        }
+
+        /* Select styling for role */
+        .role-select {
+            background-color: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 0.35rem 0.75rem;
+            border-radius: 6px;
+            font-size: 0.85rem;
+            outline: none;
+            transition: var(--transition);
+            cursor: pointer;
+        }
+
+        .role-select:focus {
+            border-color: var(--primary);
+        }
+
+        /* Modal popup overlay */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(5px);
+            z-index: 2000;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+            opacity: 1;
+        }
+
+        .modal-card {
+            background: var(--surface-color);
+            border: 1px solid var(--border-color);
+            border-radius: 16px;
+            width: 100%;
+            max-width: 500px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6);
+            transform: scale(0.95);
+            transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            overflow: hidden;
+        }
+
+        .modal-overlay.active .modal-card {
+            transform: scale(1);
+        }
+
+        .modal-header {
+            padding: 1.5rem;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .modal-header h3 {
+            font-family: var(--font-display);
+            font-size: 1.3rem;
+            font-weight: 700;
+        }
+
+        .modal-body {
+            padding: 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 1.2rem;
+        }
+
+        .modal-footer {
+            padding: 1.5rem;
+            border-top: 1px solid var(--border-color);
+            display: flex;
+            justify-content: flex-end;
+            gap: 0.75rem;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .form-group label {
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--text-muted);
+        }
+
+        .form-control {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            font-size: 0.95rem;
+            outline: none;
+            transition: var(--transition);
+        }
+
+        .form-control:focus {
+            border-color: var(--primary);
+        }
+
+        .btn-cancel {
+            background: transparent;
+            border: 1px solid var(--border-color);
+            color: var(--text-main);
+            padding: 0.75rem 1.5rem;
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: var(--transition);
+        }
+
+        .btn-cancel:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .rating-stars {
+            color: #fbbf24;
+            display: inline-flex;
+            gap: 0.1rem;
+        }
+
+        /* Animations */
+        @keyframes pulse-border {
+            0% { border-color: rgba(239, 68, 68, 0.4); }
+            50% { border-color: rgba(239, 68, 68, 0.8); }
+            100% { border-color: rgba(239, 68, 68, 0.4); }
+        }
+
+        @keyframes pulse-marker {
+            0% {
+                transform: scale(0.9);
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7);
+            }
+            70% {
+                transform: scale(1);
+                box-shadow: 0 0 0 10px rgba(239, 68, 68, 0);
+            }
+            100% {
+                transform: scale(0.9);
+                box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Navigation -->
+    <nav>
+        <a href="index.html" class="logo">
+            <i class="ph-fill ph-shield-check"></i> TravelHer Admin
+        </a>
+        <ul class="nav-links">
+            <li><a href="index.html">Main Site</a></li>
+            <li><a href="sos.html">SOS Module</a></li>
+            <li><a href="safe-stays.html">Safe Stays</a></li>
+        </ul>
+        <a href="#" class="sign-out-btn" id="logout-btn">Sign Out</a>
+    </nav>
+
+    <!-- Main Workspace -->
+    <main>
+        <div class="admin-header">
+            <div class="admin-title">
+                <h1>Control Panel</h1>
+                <p>Welcome, Administrator. Manage platform settings, users, accommodations, and real-time emergency situations.</p>
+            </div>
+            <!-- Tabs Menu -->
+            <div class="tabs-container">
+                <button class="tab-btn active" data-tab="sos-tab">
+                    <i class="ph-bold ph-bell-ringing"></i> Emergency SOS
+                </button>
+                <button class="tab-btn" data-tab="users-tab">
+                    <i class="ph-bold ph-users-three"></i> User Directory
+                </button>
+                <button class="tab-btn" data-tab="stays-tab">
+                    <i class="ph-bold ph-shield-star"></i> Safe Stays
+                </button>
+            </div>
+        </div>
+
+        <!-- TAB 1: SOS EMERGENCY ALERTS -->
+        <div class="tab-panel active" id="sos-tab">
+            <div class="sos-grid">
+                <!-- Alerts list panel -->
+                <div class="alerts-list-wrapper">
+                    <div style="border-bottom: 1px solid var(--border-color); padding-bottom: 0.8rem; margin-bottom: 0.5rem;">
+                        <h2 style="font-family: var(--font-display); font-size: 1.3rem;">SOS Feed</h2>
+                        <p style="color: var(--text-muted); font-size: 0.8rem;">Click an alert to view live location tracking on map.</p>
+                    </div>
+                    <div id="alerts-list" style="display: flex; flex-direction: column; gap: 0.75rem;">
+                        <!-- Dynamic list of alerts -->
+                        <div class="map-placeholder" style="border: none;">
+                            <i class="ph ph-circle-notch animate-spin" style="font-size: 2rem;"></i>
+                            <p>Loading SOS alerts...</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Map visual tracker -->
+                <div class="map-container-wrapper">
+                    <div class="map-header" id="selected-alert-header" style="display: none;">
+                        <div class="map-title">
+                            <h3 id="selected-user-name">Distress Tracking</h3>
+                            <p id="selected-user-info">Live location coordinates</p>
+                        </div>
+                        <button class="btn-resolve" id="resolve-btn" data-alert-id="">
+                            <i class="ph-bold ph-check"></i> Mark Resolved
+                        </button>
+                    </div>
+                    <div id="map" class="map-container" style="display: none;"></div>
+                    <div id="map-placeholder" class="map-placeholder">
+                        <i class="ph-bold ph-map-pin-line" style="font-size: 4rem; color: var(--border-color);"></i>
+                        <h3>No Alert Selected</h3>
+                        <p>Select an active SOS alert from the feed to load live GPS tracking.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: USER DIRECTORY -->
+        <div class="tab-panel" id="users-tab">
+            <div class="card-panel">
+                <div class="panel-header">
+                    <h2>Registered Users</h2>
+                    <p style="color: var(--text-muted); font-size: 0.85rem;" id="user-count">Loading...</p>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Role</th>
+                                <th style="text-align: right;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="users-table-body">
+                            <!-- Dynamic rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: STAYS/ACCOMMODATION MANAGEMENT -->
+        <div class="tab-panel" id="stays-tab">
+            <div class="card-panel">
+                <div class="panel-header">
+                    <div>
+                        <h2>Verified Accommodations</h2>
+                        <p style="color: var(--text-muted); font-size: 0.85rem;">Manage hotels, hostels, and PG details listed for solo travelers.</p>
+                    </div>
+                    <button class="btn-primary" id="add-stay-btn">
+                        <i class="ph-bold ph-plus"></i> Add Accommodation
+                    </button>
+                </div>
+                <div class="table-responsive">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Name</th>
+                                <th>Type</th>
+                                <th>Address</th>
+                                <th>Rating</th>
+                                <th>Coordinates</th>
+                                <th style="text-align: right;">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="stays-table-body">
+                            <!-- Dynamic rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- MODAL: ADD / EDIT ACCOMMODATION -->
+    <div class="modal-overlay" id="accommodation-modal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <h3 id="modal-title">Add Accommodation</h3>
+                <button class="btn-icon" id="close-modal-btn" style="font-size: 1.5rem;"><i class="ph ph-x"></i></button>
+            </div>
+            <form id="accommodation-form">
+                <input type="hidden" id="stay-id">
+                <div class="modal-body">
+                    <div class="form-group">
+                        <label for="stay-name">Name</label>
+                        <input type="text" id="stay-name" class="form-control" placeholder="e.g., SafeHaven Hotel" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="stay-type">Type</label>
+                        <select id="stay-type" class="form-control" style="background: var(--surface-color); cursor: pointer;" required>
+                            <option value="hotel">Hotel</option>
+                            <option value="hostel">Hostel</option>
+                            <option value="pg">PG (Paying Guest)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="stay-address">Address</label>
+                        <textarea id="stay-address" class="form-control" style="resize: vertical; min-height: 80px;" placeholder="Full street address..." required></textarea>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <div class="form-group">
+                            <label for="stay-rating">Rating (0 - 5)</label>
+                            <input type="number" step="0.1" min="0" max="5" id="stay-rating" class="form-control" placeholder="e.g. 4.5" required>
+                        </div>
+                        <div class="form-group">
+                            <!-- Empty spacer/design spacer -->
+                        </div>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1rem;">
+                        <div class="form-group">
+                            <label for="stay-lat">Latitude</label>
+                            <input type="number" step="0.000001" min="-90" max="90" id="stay-lat" class="form-control" placeholder="e.g., 19.0760" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="stay-lng">Longitude</label>
+                            <input type="number" step="0.000001" min="-180" max="180" id="stay-lng" class="form-control" placeholder="e.g., 72.8777" required>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn-cancel" id="cancel-modal-btn">Cancel</button>
+                    <button type="submit" class="btn-primary">Save Accommodation</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- JS Logic -->
+    <script>
+        // Log out handler
+        document.getElementById('logout-btn').addEventListener('click', async (e) => {
+            e.preventDefault();
+            await fetch('/api/logout', { method: 'POST' });
+            window.location.href = '/sign-in.html';
+        });
+
+        // Tab Switching
+        const tabs = document.querySelectorAll('.tab-btn');
+        const panels = document.querySelectorAll('.tab-panel');
+
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                // remove active class from all tabs & panels
+                tabs.forEach(t => t.classList.remove('active'));
+                panels.forEach(p => p.classList.remove('active'));
+
+                // add active class to clicked tab & its panel
+                tab.classList.add('active');
+                const panelId = tab.getAttribute('data-tab');
+                document.getElementById(panelId).classList.add('active');
+
+                // Trigger map refresh if switching back to map tab
+                if (panelId === 'sos-tab' && map && activeAlertId) {
+                    setTimeout(() => { map.invalidateSize(); }, 200);
+                }
+            });
+        });
+
+        // Leaflet Map settings
+        let map;
+        let mapMarker;
+        let activeAlertId = null;
+        let activeAlertUser = "";
+        let mapRefreshInterval = null;
+
+        function initAdminMap(lat, lng, userName) {
+            // Display map element and hide placeholder
+            document.getElementById('map').style.display = 'block';
+            document.getElementById('map-placeholder').style.display = 'none';
+            document.getElementById('selected-alert-header').style.display = 'flex';
+
+            if (!map) {
+                map = L.map('map', {
+                    zoomControl: true,
+                    attributionControl: true
+                }).setView([lat, lng], 15);
+
+                L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>',
+                    subdomains: 'abcd',
+                    maxZoom: 20
+                }).addTo(map);
+            } else {
+                map.setView([lat, lng], 15);
+                map.invalidateSize();
+            }
+
+            updateMapMarker(lat, lng, userName);
+        }
+
+        function updateMapMarker(lat, lng, userName) {
+            if (!map) return;
+            const newLatLng = new L.LatLng(lat, lng);
+
+            if (!mapMarker) {
+                const pulseIcon = L.divIcon({
+                    className: 'pulsating-marker',
+                    iconSize: [20, 20],
+                    iconAnchor: [10, 10]
+                });
+
+                mapMarker = L.marker(newLatLng, { icon: pulseIcon }).addTo(map);
+                mapMarker.bindPopup(`<b>${userName} is in distress</b><br>Live GPS tracking active`).openPopup();
+            } else {
+                mapMarker.setLatLng(newLatLng);
+                mapMarker.getPopup().setContent(`<b>${userName} is in distress</b><br>Live GPS tracking active`);
+            }
+        }
+
+        // Global Alert Tracker Click Handler
+        function selectAlert(alertId, lat, lng, userName, email, status) {
+            activeAlertId = alertId;
+            activeAlertUser = userName;
+
+            // Highlight in list
+            document.querySelectorAll('.alert-item').forEach(item => {
+                item.classList.remove('selected');
+                if (item.getAttribute('data-id') == alertId) {
+                    item.classList.add('selected');
+                }
+            });
+
+            // Update Map Header Info
+            document.getElementById('selected-user-name').textContent = userName + " (Distress SOS)";
+            document.getElementById('selected-user-info').innerHTML = `Email: ${email} | Coords: <span style="font-family:monospace; color:var(--primary);">${parseFloat(lat).toFixed(6)}, ${parseFloat(lng).toFixed(6)}</span>`;
+            
+            const resolveBtn = document.getElementById('resolve-btn');
+            resolveBtn.setAttribute('data-alert-id', alertId);
+
+            if (status === 'active') {
+                resolveBtn.style.display = 'flex';
+            } else {
+                resolveBtn.style.display = 'none';
+            }
+
+            initAdminMap(parseFloat(lat), parseFloat(lng), userName);
+        }
+
+        // --- Data Fetching and CRUD Actions ---
+
+        // 1. SOS Alerts
+        async function fetchSOSAlerts() {
+            try {
+                const response = await fetch('/api/admin/sos-alerts');
+                const result = await response.json();
+
+                if (result.success) {
+                    const listContainer = document.getElementById('alerts-list');
+                    if (result.alerts.length === 0) {
+                        listContainer.innerHTML = `
+                            <div class="map-placeholder" style="border: none;">
+                                <i class="ph-bold ph-shield-check" style="font-size: 3rem; color: var(--success);"></i>
+                                <h3>No emergencies recorded</h3>
+                                <p>All clear. No distress alerts currently on the system.</p>
+                            </div>
+                        `;
+                        return;
+                    }
+
+                    let activeAlertExists = false;
+                    let html = '';
+                    result.alerts.forEach(alert => {
+                        const date = new Date(alert.timestamp);
+                        const dateStr = date.toLocaleTimeString() + " (" + date.toLocaleDateString() + ")";
+                        const isActive = alert.status === 'active';
+                        if (isActive) activeAlertExists = true;
+
+                        const itemClass = `alert-item ${isActive ? 'active-alert' : ''} ${alert.id == activeAlertId ? 'selected' : ''}`;
+                        const badgeHtml = isActive 
+                            ? `<span class="alert-badge">Active</span>`
+                            : `<span class="alert-badge resolved">Resolved</span>`;
+
+                        html += `
+                            <div class="${itemClass}" data-id="${alert.id}" onclick="selectAlert(${alert.id}, ${alert.latitude}, ${alert.longitude}, '${alert.user_name}', '${alert.user_email}', '${alert.status}')">
+                                <div class="alert-info">
+                                    <div class="alert-user">
+                                        <i class="ph-fill ph-warning-octagon" style="color: ${isActive ? 'var(--danger)' : 'var(--text-muted)'};"></i>
+                                        ${alert.user_name} ${badgeHtml}
+                                    </div>
+                                    <div class="alert-time">${dateStr}</div>
+                                    <div class="alert-coords">${parseFloat(alert.latitude).toFixed(5)}, ${parseFloat(alert.longitude).toFixed(5)}</div>
+                                </div>
+                                <div class="alert-actions">
+                                    <i class="ph ph-caret-right" style="color: var(--text-muted);"></i>
+                                </div>
+                            </div>
+                        `;
+
+                        // Update coordinates if currently tracked alert is updated
+                        if (alert.id == activeAlertId) {
+                            document.getElementById('selected-user-info').innerHTML = `Email: ${alert.user_email} | Coords: <span style="font-family:monospace; color:var(--primary);">${parseFloat(alert.latitude).toFixed(6)}, ${parseFloat(alert.longitude).toFixed(6)}</span>`;
+                            updateMapMarker(parseFloat(alert.latitude), parseFloat(alert.longitude), alert.user_name);
+                        }
+                    });
+
+                    listContainer.innerHTML = html;
+                }
+            } catch (err) {
+                console.error("Error loading SOS alerts:", err);
+            }
+        }
+
+        // Resolve active alert action
+        document.getElementById('resolve-btn').addEventListener('click', async () => {
+            const alertId = document.getElementById('resolve-btn').getAttribute('data-alert-id');
+            if (!alertId) return;
+
+            if (confirm(`Are you sure you want to mark this SOS alert as resolved?`)) {
+                try {
+                    const response = await fetch('/api/admin/sos-alerts/resolve', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ alert_id: alertId })
+                    });
+                    const data = await response.json();
+                    if (data.success) {
+                        alert(data.message);
+                        document.getElementById('resolve-btn').style.display = 'none';
+                        await fetchSOSAlerts();
+                    } else {
+                        alert('Failed to resolve alert: ' + data.message);
+                    }
+                } catch (err) {
+                    alert('Network error. Failed to resolve alert.');
+                }
+            }
+        });
+
+        // 2. User Management
+        async function fetchUsers() {
+            try {
+                const response = await fetch('/api/admin/users');
+                const result = await response.json();
+
+                if (result.success) {
+                    const tbody = document.getElementById('users-table-body');
+                    document.getElementById('user-count').textContent = `Total registered accounts: ${result.users.length}`;
+                    
+                    tbody.innerHTML = '';
+                    result.users.forEach(user => {
+                        const tr = document.createElement('tr');
+                        
+                        // Prevent changing self role/delete
+                        const isSelf = user.id == "{{ session.user_id }}"; // Server checks user ID anyway
+
+                        tr.innerHTML = `
+                            <td>${user.id}</td>
+                            <td style="font-weight:600;">${user.name}</td>
+                            <td>${user.email}</td>
+                            <td>
+                                <select class="role-select" onchange="updateUserRole(${user.id}, this.value)" ${isSelf ? 'disabled' : ''}>
+                                    <option value="user" ${user.role === 'user' ? 'selected' : ''}>User</option>
+                                    <option value="admin" ${user.role === 'admin' ? 'selected' : ''}>Admin</option>
+                                </select>
+                            </td>
+                            <td style="text-align: right;">
+                                <button class="btn-icon" onclick="deleteUser(${user.id}, '${user.name}')" title="Delete User Account" ${isSelf ? 'disabled style="opacity:0.3; cursor:not-allowed;"' : ''}>
+                                    <i class="ph ph-trash"></i>
+                                </button>
+                            </td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                }
+            } catch (err) {
+                console.error("Error loading users:", err);
+            }
+        }
+
+        async function updateUserRole(userId, newRole) {
+            try {
+                const response = await fetch('/api/admin/users/update-role', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: userId, role: newRole })
+                });
+                const data = await response.json();
+                if (data.success) {
+                    // Flash success or reload silently
+                } else {
+                    alert('Failed to update role: ' + data.message);
+                    fetchUsers(); // reset UI
+                }
+            } catch (err) {
+                alert('Network error. Failed to update role.');
+                fetchUsers();
+            }
+        }
+
+        async function deleteUser(userId, userName) {
+            if (confirm(`WARNING: Are you sure you want to permanently delete the user account "${userName}"? This will delete all of their SOS history and trusted contacts.`)) {
+                try {
+                    const response = await fetch('/api/admin/users/delete', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ user_id: userId })
+                    });
+                    const data = await response.json();
+                    if (data.success) {
+                        alert(data.message);
+                        fetchUsers();
+                        fetchSOSAlerts(); // reload alerts list in case they had any
+                    } else {
+                        alert('Failed to delete account: ' + data.message);
+                    }
+                } catch (err) {
+                    alert('Network error. Failed to delete account.');
+                }
+            }
+        }
+
+        // 3. Accommodation / Stays Management
+        async function fetchAccommodations() {
+            try {
+                const response = await fetch('/api/accommodations');
+                const result = await response.json();
+
+                if (result.success) {
+                    const tbody = document.getElementById('stays-table-body');
+                    tbody.innerHTML = '';
+
+                    result.data.forEach(stay => {
+                        // Rating stars generator
+                        let stars = '';
+                        const rating = parseFloat(stay.rating) || 0;
+                        for (let i = 1; i <= 5; i++) {
+                            if (i <= Math.floor(rating)) {
+                                stars += '<i class="ph-fill ph-star"></i>';
+                            } else if (i - 0.5 <= rating) {
+                                stars += '<i class="ph-fill ph-star-half"></i>';
+                            } else {
+                                stars += '<i class="ph ph-star"></i>';
+                            }
+                        }
+
+                        const tr = document.createElement('tr');
+                        tr.innerHTML = `
+                            <td>${stay.id}</td>
+                            <td style="font-weight:600;">${stay.name}</td>
+                            <td><span style="background:rgba(255,255,255,0.05); padding:0.2rem 0.5rem; border-radius:4px; font-size:0.75rem; text-transform:uppercase; font-weight:700;">${stay.type}</span></td>
+                            <td style="max-width:250px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${stay.address}</td>
+                            <td><div class="rating-stars" title="${stay.rating || 0}/5">${stars}</div></td>
+                            <td style="font-family:monospace; font-size:0.8rem; color:var(--primary);">${parseFloat(stay.latitude).toFixed(4)}, ${parseFloat(stay.longitude).toFixed(4)}</td>
+                            <td style="text-align: right;">
+                                <div style="display:flex; justify-content:flex-end; gap:0.25rem;">
+                                    <button class="btn-icon edit" onclick="openEditStayModal(${JSON.stringify(stay).replace(/"/g, '&quot;')})" title="Edit Accommodation">
+                                        <i class="ph ph-pencil-simple"></i>
+                                    </button>
+                                    <button class="btn-icon" onclick="deleteAccommodation(${stay.id}, '${stay.name}')" title="Delete Accommodation">
+                                        <i class="ph ph-trash"></i>
+                                    </button>
+                                </div>
+                            </td>
+                        `;
+                        tbody.appendChild(tr);
+                    });
+                }
+            } catch (err) {
+                console.error("Error loading accommodations:", err);
+            }
+        }
+
+        async function deleteAccommodation(stayId, stayName) {
+            if (confirm(`Are you sure you want to delete the accommodation "${stayName}"?`)) {
+                try {
+                    const response = await fetch('/api/admin/accommodations/delete', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ id: stayId })
+                    });
+                    const data = await response.json();
+                    if (data.success) {
+                        alert(data.message);
+                        fetchAccommodations();
+                    } else {
+                        alert('Failed to delete stay: ' + data.message);
+                    }
+                } catch (err) {
+                    alert('Network error. Failed to delete accommodation.');
+                }
+            }
+        }
+
+        // --- Modal Forms logic ---
+        const modal = document.getElementById('accommodation-modal');
+        
+        function openAddStayModal() {
+            document.getElementById('modal-title').textContent = "Add Accommodation";
+            document.getElementById('accommodation-form').reset();
+            document.getElementById('stay-id').value = '';
+            modal.classList.add('active');
+        }
+
+        function openEditStayModal(stay) {
+            document.getElementById('modal-title').textContent = "Edit Accommodation";
+            document.getElementById('stay-id').value = stay.id;
+            document.getElementById('stay-name').value = stay.name;
+            document.getElementById('stay-type').value = stay.type || 'hotel';
+            document.getElementById('stay-address').value = stay.address;
+            document.getElementById('stay-rating').value = stay.rating || '';
+            document.getElementById('stay-lat').value = stay.latitude || '';
+            document.getElementById('stay-lng').value = stay.longitude || '';
+            modal.classList.add('active');
+        }
+
+        function closeModal() {
+            modal.classList.remove('active');
+        }
+
+        document.getElementById('add-stay-btn').addEventListener('click', openAddStayModal);
+        document.getElementById('close-modal-btn').addEventListener('click', closeModal);
+        document.getElementById('cancel-modal-btn').addEventListener('click', closeModal);
+
+        document.getElementById('accommodation-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const stayId = document.getElementById('stay-id').value;
+            const payload = {
+                name: document.getElementById('stay-name').value,
+                type: document.getElementById('stay-type').value,
+                address: document.getElementById('stay-address').value,
+                rating: parseFloat(document.getElementById('stay-rating').value) || 0,
+                latitude: parseFloat(document.getElementById('stay-lat').value),
+                longitude: parseFloat(document.getElementById('stay-lng').value)
+            };
+
+            const isEdit = stayId !== '';
+            let endpoint = '/api/admin/accommodations';
+            if (isEdit) {
+                payload.id = parseInt(stayId);
+                endpoint = '/api/admin/accommodations/update';
+            }
+
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const data = await response.json();
+
+                if (data.success) {
+                    alert(data.message);
+                    closeModal();
+                    fetchAccommodations();
+                } else {
+                    alert('Error saving accommodation: ' + data.message);
+                }
+            } catch (err) {
+                alert('Network error. Failed to save accommodation details.');
+            }
+        });
+
+        // Initialize lists on document load
+        document.addEventListener('DOMContentLoaded', () => {
+            fetchSOSAlerts();
+            fetchUsers();
+            fetchAccommodations();
+
+            // Set up polling for SOS alert feeds (every 5 seconds)
+            setInterval(fetchSOSAlerts, 5000);
+        });
+    </script>
+</body>
+</html>
